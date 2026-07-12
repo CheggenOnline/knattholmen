@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Knattholmen admin</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--grønn:#14604b;--gull:#c8a24a;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#f6f3ea;color:#1f2d27;padding:calc(10px + env(safe-area-inset-top)) 12px calc(30px + env(safe-area-inset-bottom));}
+  h1{font-size:20px;margin:6px 2px 10px;}
+  h2{font-size:16px;margin:0 0 8px;}
+  .card{background:#fff;border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.07);}
+  #kartBoks{height:44vh;border-radius:12px;overflow:hidden;margin-bottom:8px;}
+  #map{height:100%;}
+  .knapp{border:none;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;width:100%;margin-top:8px;}
+  .grønn{background:var(--grønn);color:#fff;}
+  .grå{background:#e8e5dc;color:#222;}
+  .liten{padding:8px 10px;font-size:13px;width:auto;margin-top:0;}
+  input,textarea,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:12px;font-family:inherit;margin-top:6px;background:#fff;}
+  textarea{min-height:90px;}
+  label{display:block;font-size:13px;font-weight:700;margin-top:10px;color:#5a655f;}
+  .rad{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #f0ede4;font-size:14px;}
+  .rad:last-child{border-bottom:none;}
+  .rad .n{flex:1;font-weight:700;}
+  .rad .k{color:#888;font-size:11px;white-space:nowrap;}
+  .rad button{border:none;background:#eee;border-radius:8px;padding:5px 9px;font-weight:700;cursor:pointer;color:#666;}
+  .rad .emoji{font-size:20px;cursor:pointer;}
+  .sub{font-size:13px;color:#7a857f;}
+  .pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;background:#eee;color:#666;}
+  #status{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:2000;background:#1f2d27;color:#fff;border-radius:12px;padding:12px;font-weight:700;font-size:14px;display:none;}
+  #flyttBanner{display:none;position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:1100;background:var(--grønn);color:#fff;border-radius:14px;padding:12px;align-items:center;gap:10px;font-size:14px;font-weight:700;}
+  #flyttBanner button{border:none;border-radius:10px;padding:9px 13px;font-weight:800;cursor:pointer;}
+  .popKnapp{border:none;border-radius:8px;padding:7px 10px;font-weight:700;cursor:pointer;background:#e8e5dc;margin:2px;font-size:13px;}
+  .sted-markor{text-align:center;}
+  .sted-markor .mk-emoji{font-size:24px;line-height:26px;text-shadow:0 1px 3px rgba(0,0,0,.45);}
+  .sted-markor .mk-navn{font-size:11px;font-weight:800;color:#173;margin-top:-1px;white-space:nowrap;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;}
+  #lås{position:fixed;inset:0;z-index:3000;background:#f6f3ea;display:flex;align-items:center;justify-content:center;padding:20px;}
+  #lås .boks{background:#fff;border-radius:18px;padding:22px;max-width:340px;width:100%;box-shadow:0 4px 18px rgba(0,0,0,.15);text-align:center;}
+  table.prog{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;}
+  table.prog th{text-align:left;font-size:12px;color:#5a655f;padding:4px 4px;}
+  table.prog td{padding:3px 3px;vertical-align:top;border-top:1px solid #f0ede4;}
+  table.prog input,table.prog select{margin-top:0;padding:7px 8px;font-size:14px;}
+  .tidcell{display:flex;gap:4px;align-items:center;}
+  .tidcell input{width:88px;}
+  .xknapp{border:none;background:#f3d6d6;color:#a33;border-radius:8px;padding:6px 8px;font-weight:800;cursor:pointer;}
+  .tolkrad{display:flex;gap:8px;flex-wrap:wrap;}
+  .tolkrad button{flex:1;min-width:130px;}
+  .bar{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:8px;}
+  .bar .b{flex:1;background:var(--grønn);border-radius:3px 3px 0 0;min-height:2px;position:relative;}
+  .bar .b span{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:#888;}
+  .stat{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+  .stat .box{flex:1;min-width:90px;background:#f2efe6;border-radius:12px;padding:10px;text-align:center;}
+  .stat .box b{display:block;font-size:22px;color:var(--grønn);}
+  .stat .box span{font-size:12px;color:#7a857f;}
+</style>
+</head>
+<body>
+<div id="lås"><div class="boks">
+  <div style="font-size:38px;">🔧</div>
+  <h2 style="margin:8px 0;">Knattholmen admin</h2>
+  <input id="pass" type="password" placeholder="Passord" onkeydown="if(event.key==='Enter')låsOpp()">
+  <button class="knapp grønn" onclick="låsOpp()">Logg inn</button>
+  <div class="sub" id="låsFeil" style="margin-top:8px;"></div>
+</div></div>
+<div id="status"></div>
+<div id="flyttBanner"><span style="flex:1;" id="flyttTekst">✥ Trykk på kartet der stedet skal være</span><button style="background:#ffffff33;color:#fff;" onclick="avsluttFlytt()">Avbryt</button></div>
+
+<h1 style="display:flex;align-items:center;gap:10px;">🔧 Knattholmen admin <a href="index.html" style="margin-left:auto;font-size:14px;font-weight:800;color:var(--grønn);text-decoration:none;background:#e9f2ee;border-radius:10px;padding:8px 12px;">← Til appen</a></h1>
+<div class="sub" style="margin:-6px 2px 12px;">Steder og beskjeder lagres automatisk. Program lagres når du trykker «Lagre program».</div>
+
+<div class="card">
+  <h2>📍 Steder</h2>
+  <div id="kartBoks"><div id="map"></div></div>
+  <div class="sub">Trykk på et sted i lista for å redigere. «Plasser» / «Flytt» → trykk så på kartet (eller bruk GPS-en din).</div>
+  <button class="knapp grå" onclick="nyttStedDialog()">➕ Nytt sted</button>
+  <h2 style="margin-top:14px;">Ikke plassert ennå <span class="pill" id="antUplassert"></span></h2>
+  <div id="uplassertListe"></div>
+  <h2 style="margin-top:14px;">Plassert på kartet <span class="pill" id="antPlassert"></span></h2>
+  <div id="plassertListe"></div>
+</div>
+
+<div class="card">
+  <h2>📅 Dagsprogram</h2>
+  <label>Dato</label><input id="pDato" type="date">
+  <div class="tolkrad" style="margin-top:10px;">
+    <button class="knapp grå liten" onclick="document.getElementById('inFil').click()">📁 Fil</button>
+    <button class="knapp grå liten" onclick="document.getElementById('inKam').click()">📷 Kamera</button>
+    <button class="knapp grå liten" onclick="document.getElementById('inBib').click()">🖼️ Bildebibliotek</button>
+    <button class="knapp grå liten" onclick="tolkUtklipp()">📋 Utklippstavle</button>
+  </div>
+  <input id="inFil" type="file" style="display:none" onchange="tolkFraFil(this)">
+  <input id="inKam" type="file" accept="image/*" capture="environment" style="display:none" onchange="tolkFraFil(this)">
+  <input id="inBib" type="file" accept="image/*" style="display:none" onchange="tolkFraFil(this)">
+  <div class="sub" style="margin-top:8px;">…eller lim inn programmet som tekst og tolk:</div>
+  <textarea id="pTekst" placeholder="15:00  Registrering&#10;18:30–19:15  Kveldsmat&#10;19:30  Åpningskveld på utescenen"></textarea>
+  <button class="knapp grå" onclick="tolkFraTekst()">🤖 Tolk teksten</button>
+
+  <h2 style="margin-top:16px;">Program for dagen</h2>
+  <div id="progRedigering"></div>
+  <button class="knapp grå" onclick="leggTilRad()">➕ Legg til linje</button>
+  <button class="knapp grønn" onclick="lagreProgram()">💾 Lagre program for dagen</button>
+  <h2 style="margin-top:16px;">Lagrede dager</h2>
+  <div id="dagListe"></div>
+</div>
+
+<div class="card">
+  <h2>ℹ️ Info / beskjeder</h2>
+  <div id="infoListe"></div>
+  <label>Tittel</label><input id="iTittel" placeholder="F.eks: Badevakt trengs i morgen">
+  <label>Tekst</label><textarea id="iTekst"></textarea>
+  <button class="knapp grønn" onclick="leggTilInfo()">Legg ut beskjed</button>
+</div>
+
+<div class="card">
+  <h2>📊 Bruk</h2>
+  <div class="stat" id="statTall"><div class="sub">Laster…</div></div>
+  <h2 style="margin-top:14px;">Besøk gjennom døgnet</h2>
+  <div class="bar" id="barTime"></div>
+  <h2 style="margin-top:26px;">Besøk gjennom uka</h2>
+  <div class="bar" id="barDag"></div>
+  <button class="knapp grå" style="margin-top:24px;" onclick="hentStats()">🔄 Oppdater statistikk</button>
+  <button class="knapp grå" onclick="nullstillStats()">🗑 Nullstill statistikk</button>
+</div>
+
+<div class="card">
+  <button class="knapp grå" onclick="hentPublisert()">⬇️ Hent publiserte data på nytt</button>
+</div>
+
+<script>
+const API='https://kh-api.cheggen.workers.dev';
+let ADMIN_KEY=null;
+let D={steder:[],program:{},info:[]};
+let markører={},flytterIdx=null,minPos=null,meMark=null;
+let arbeidsposter=[]; // redigerbare programlinjer for valgt dag
+
+function esc(s){return String(s==null?'':s).replace(/</g,'&lt;');}
+function melding(t,varig){const el=document.getElementById('status');el.textContent=t;el.style.display='block';clearTimeout(window._st);if(!varig)window._st=setTimeout(()=>el.style.display='none',4000);}
+
+// ---------- Innlogging ----------
+async function låsOpp(){
+  const p=document.getElementById('pass').value.trim();
+  if(!p){document.getElementById('låsFeil').textContent='Skriv passordet.';return;}
+  document.getElementById('låsFeil').textContent='Sjekker…';
+  try{
+    const r=await fetch(API+'/admin',{headers:{'X-Admin-Key':p}});
+    if(r.status===401||r.status===403){document.getElementById('låsFeil').textContent='Feil passord.';return;}
+    if(!r.ok)throw new Error('Serverfeil ('+r.status+')');
+    ADMIN_KEY=p;
+    D=await r.json();
+    if(!D.steder)D.steder=[];if(!D.program)D.program={};if(!D.info)D.info=[];
+    document.getElementById('lås').style.display='none';
+    setTimeout(()=>map.invalidateSize(),200);
+    tegnSteder();tegnDager();tegnInfo();hentStats();
+    const idag=new Date().toISOString().slice(0,10);
+    document.getElementById('pDato').value=idag;lastDagTilRedigering(idag);
+  }catch(e){document.getElementById('låsFeil').textContent='⚠️ '+e.message;}
+}
+
+// ---------- Lagring ----------
+let pubTimer=null,pubNå=false,pubIgjen=false;
+function endret(){clearTimeout(pubTimer);melding('💾 Lagrer…',true);pubTimer=setTimeout(publiser,500);}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pubTimer){clearTimeout(pubTimer);pubTimer=null;publiser();}});
+async function publiser(){
+  if(!ADMIN_KEY)return;
+  if(pubNå){pubIgjen=true;return;}
+  pubNå=true;
+  try{
+    const r=await fetch(API+'/admin/save',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY,'content-type':'application/json'},
+      body:JSON.stringify({steder:D.steder,program:D.program,info:D.info})});
+    if(!r.ok)throw new Error('Lagring feilet ('+r.status+')');
+    melding('✅ Lagret! Synlig hos alle om ~1 min.');
+  }catch(e){melding('⚠️ '+e.message,true);}
+  pubNå=false;
+  if(pubIgjen){pubIgjen=false;endret();}
+}
+async function hentPublisert(){
+  if(!ADMIN_KEY)return;
+  try{
+    const r=await fetch(API+'/admin',{headers:{'X-Admin-Key':ADMIN_KEY}});
+    D=await r.json();
+    if(!D.steder)D.steder=[];if(!D.program)D.program={};if(!D.info)D.info=[];
+    tegnSteder();tegnDager();tegnInfo();
+    melding('✅ Hentet gjeldende data');
+  }catch(e){melding('⚠️ Klarte ikke hente: '+e.message);}
+}
+
+// ---------- Kart ----------
+const KART=L.tileLayer('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png',{maxZoom:20,maxNativeZoom:18,attribution:'© Kartverket'});
+const FOTO=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'© Esri'});
+const map=L.map('map',{center:[59.1250,10.3232],zoom:16,maxZoom:20,layers:[KART]});
+L.control.layers({'Kart':KART,'Flyfoto':FOTO},null,{position:'topright'}).addTo(map);
+
+function ikonFor(s){return s.ikon||'📍';}
+function tegnSteder(){
+  Object.values(markører).forEach(m=>map.removeLayer(m));markører={};
+  D.steder.forEach((s,i)=>{
+    if(s.lat==null||s.lng==null)return;
+    const html='<div class="mk-emoji">'+ikonFor(s)+'</div><div class="mk-navn">'+esc(s.navn)+'</div>';
+    const mk=L.marker([s.lat,s.lng],{icon:L.divIcon({html:html,className:'sted-markor',iconSize:[110,46],iconAnchor:[55,13]})}).addTo(map);
+    mk.bindPopup('<b>'+ikonFor(s)+' '+esc(s.navn)+'</b><br><button class="popKnapp" onclick="startFlytt('+i+')">✥ Flytt</button><button class="popKnapp" onclick="endreNavn('+i+')">✏️ Navn</button><button class="popKnapp" onclick="endreIkon('+i+')">😀 Ikon</button><button class="popKnapp" onclick="fjernFraKart('+i+')">📤 Fjern fra kart</button>');
+    markører[i]=mk;
+  });
+  tegnStedLister();
+}
+function tegnStedLister(){
+  const up=[],pl=[];
+  D.steder.forEach((s,i)=>{(s.lat==null||s.lng==null?up:pl).push(i);});
+  document.getElementById('antUplassert').textContent=up.length;
+  document.getElementById('antPlassert').textContent=pl.length;
+  document.getElementById('uplassertListe').innerHTML=up.map(i=>{const s=D.steder[i];
+    return '<div class="rad"><span class="emoji" onclick="endreIkon('+i+')">'+ikonFor(s)+'</span><span class="n" onclick="endreNavn('+i+')">'+esc(s.navn)+'</span>'
+      +'<button onclick="startPlasser('+i+')">📍 Plasser</button><button onclick="plasserGPS('+i+')">🛰️</button><button onclick="slettSted('+i+')">✕</button></div>';
+  }).join('')||'<div class="sub" style="padding:6px;">Alle steder er plassert 🎉</div>';
+  document.getElementById('plassertListe').innerHTML=pl.map(i=>{const s=D.steder[i];
+    return '<div class="rad"><span class="emoji" onclick="endreIkon('+i+')">'+ikonFor(s)+'</span><span class="n" onclick="endreNavn('+i+')">'+esc(s.navn)+'</span>'
+      +'<span class="k" onclick="map.setView(['+s.lat+','+s.lng+'],18)">'+s.lat.toFixed(5)+', '+s.lng.toFixed(5)+'</span>'
+      +'<button onclick="startFlytt('+i+')">✥</button><button onclick="fjernFraKart('+i+')">📤</button><button onclick="slettSted('+i+')">✕</button></div>';
+  }).join('')||'<div class="sub" style="padding:6px;">Ingen steder på kartet ennå.</div>';
+}
+function endreNavn(i){const n=prompt('Navn på stedet:',D.steder[i].navn);if(n&&n.trim()){D.steder[i].navn=n.trim();map.closePopup();tegnSteder();endret();}}
+function endreIkon(i){const e=prompt('Emoji-ikon:',D.steder[i].ikon||'📍');if(e!==null){D.steder[i].ikon=e.trim()||'📍';map.closePopup();tegnSteder();endret();}}
+function fjernFraKart(i){if(confirm('Ta «'+D.steder[i].navn+'» av kartet? (stedet beholdes i lista)')){D.steder[i].lat=null;D.steder[i].lng=null;map.closePopup();tegnSteder();endret();}}
+function slettSted(i){if(confirm('Slette «'+D.steder[i].navn+'» helt?')){map.closePopup();D.steder.splice(i,1);tegnSteder();endret();}}
+function nyttStedDialog(){const n=prompt('Navn på nytt sted:');if(!n||!n.trim())return;const e=prompt('Emoji (valgfritt):')||'';const maxN=D.steder.reduce((a,s)=>Math.max(a,s.n||0),0);D.steder.push({n:maxN+1,navn:n.trim(),kat:'plass',ikon:e.trim()||'📍',lat:null,lng:null});tegnSteder();endret();melding('Sted lagt til – trykk «Plasser» for å sette det på kartet.');}
+
+// Plassering / flytting via kart-trykk
+function startPlasser(i){flytterIdx=i;document.getElementById('flyttTekst').textContent='📍 Trykk på kartet der «'+D.steder[i].navn+'» skal være';document.getElementById('flyttBanner').style.display='flex';map.closePopup();window.scrollTo(0,0);}
+function startFlytt(i){startPlasser(i);document.getElementById('flyttTekst').textContent='✥ Trykk på kartet der «'+D.steder[i].navn+'» skal flyttes';}
+function avsluttFlytt(){flytterIdx=null;document.getElementById('flyttBanner').style.display='none';}
+map.on('click',e=>{
+  if(flytterIdx===null)return;
+  D.steder[flytterIdx].lat=+e.latlng.lat.toFixed(6);
+  D.steder[flytterIdx].lng=+e.latlng.lng.toFixed(6);
+  avsluttFlytt();tegnSteder();endret();
+});
+function plasserGPS(i){if(!minPos){alert('Venter på GPS-posisjon…');return;}D.steder[i].lat=+minPos.lat.toFixed(6);D.steder[i].lng=+minPos.lng.toFixed(6);tegnSteder();endret();}
+if(navigator.geolocation)navigator.geolocation.watchPosition(p=>{
+  minPos={lat:p.coords.latitude,lng:p.coords.longitude};
+  if(!meMark)meMark=L.circleMarker(minPos,{radius:7,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
+  else meMark.setLatLng(minPos);
+},null,{enableHighAccuracy:true,maximumAge:3000});
+
+// ---------- Program: tolkning ----------
+function plasserteNavn(){return D.steder.filter(s=>s.lat!=null).map(s=>s.navn);}
+function stedOptions(valgt){
+  let o='<option value="">—</option>';
+  D.steder.forEach(s=>{o+='<option value="'+esc(s.navn)+'"'+(s.navn===valgt?' selected':'')+'>'+esc(s.navn)+'</option>';});
+  return o;
+}
+function tegnRedigering(){
+  const el=document.getElementById('progRedigering');
+  if(!arbeidsposter.length){el.innerHTML='<div class="sub" style="padding:6px;">Ingen linjer ennå. Tolk et program eller legg til en linje.</div>';return;}
+  let h='<table class="prog"><tr><th>Tid</th><th>Aktivitet</th><th>Sted</th><th></th></tr>';
+  arbeidsposter.forEach((p,i)=>{
+    h+='<tr><td><div class="tidcell"><input type="time" value="'+(p.t||'')+'" onchange="arbeidsposter['+i+'].t=this.value"><input type="time" value="'+(p.slutt||'')+'" onchange="arbeidsposter['+i+'].slutt=this.value||null" placeholder="til"></div></td>'
+      +'<td><input value="'+esc(p.tekst)+'" onchange="arbeidsposter['+i+'].tekst=this.value"></td>'
+      +'<td><select onchange="arbeidsposter['+i+'].sted=this.value||null">'+stedOptions(p.sted)+'</select></td>'
+      +'<td><button class="xknapp" onclick="arbeidsposter.splice('+i+',1);tegnRedigering()">✕</button></td></tr>';
+  });
+  h+='</table>';
+  el.innerHTML=h;
+}
+function leggTilRad(){arbeidsposter.push({t:'',slutt:null,tekst:'',sted:null});tegnRedigering();}
+function settPoster(poster){
+  arbeidsposter=(poster||[]).map(p=>({t:p.tid||p.t||'',slutt:p.slutt||null,tekst:p.aktivitet||p.tekst||'',sted:p.sted||null}));
+  arbeidsposter.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);
+  tegnRedigering();
+}
+function lastDagTilRedigering(dato){
+  const eks=D.program[dato];
+  arbeidsposter=eks?eks.map(p=>({t:p.t,slutt:p.slutt||null,tekst:p.tekst,sted:p.sted||null})):[];
+  tegnRedigering();
+}
+document.getElementById('pDato').addEventListener('change',function(){lastDagTilRedigering(this.value);});
+
+function skalerBilde(f){return new Promise((ok,feil)=>{
+  const img=new Image();
+  img.onload=()=>{const maks=1568,sk=Math.min(1,maks/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.round(img.width*sk);c.height=Math.round(img.height*sk);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    ok(c.toDataURL('image/jpeg',0.85).split(',')[1]);URL.revokeObjectURL(img.src);};
+  img.onerror=()=>feil(new Error('Klarte ikke lese bildet'));
+  img.src=URL.createObjectURL(f);});}
+async function kallInterpret(body){
+  const r=await fetch(API+'/admin/interpret',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY,'content-type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===401||r.status===403)throw new Error('Ikke innlogget – last inn siden på nytt');
+  if(!r.ok)throw new Error('Tolkefeil ('+r.status+')');
+  const d=await r.json();
+  return d.poster||[];
+}
+async function tolkFraFil(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  melding('🤖 Tolker programmet…',true);
+  try{
+    const b64=await skalerBilde(f);
+    const poster=await kallInterpret({mode:'image',imageB64:b64,media:'image/jpeg'});
+    if(!poster.length)throw new Error('Fant ingen programposter – prøv et skarpere bilde');
+    settPoster(poster);
+    melding('✅ '+poster.length+' linjer tolket ('+poster.filter(p=>p.sted).length+' med sted). Sjekk og lagre.');
+  }catch(e){melding('⚠️ '+e.message,true);}
+}
+async function tolkFraTekst(){
+  const txt=document.getElementById('pTekst').value.trim();
+  if(!txt){alert('Lim inn programmet som tekst først.');return;}
+  melding('🤖 Tolker teksten…',true);
+  try{
+    const poster=await kallInterpret({mode:'text',text:txt});
+    if(!poster.length)throw new Error('Fant ingen programposter i teksten');
+    settPoster(poster);
+    melding('✅ '+poster.length+' linjer tolket ('+poster.filter(p=>p.sted).length+' med sted). Sjekk og lagre.');
+  }catch(e){melding('⚠️ '+e.message,true);}
+}
+async function tolkUtklipp(){
+  melding('📋 Leser utklippstavlen…',true);
+  try{
+    // Prøv bilde først, så tekst
+    if(navigator.clipboard&&navigator.clipboard.read){
+      try{
+        const items=await navigator.clipboard.read();
+        for(const it of items){
+          const type=it.types.find(t=>t.startsWith('image/'));
+          if(type){
+            const blob=await it.getType(type);
+            const b64=await skalerBilde(blob);
+            const poster=await kallInterpret({mode:'image',imageB64:b64,media:'image/jpeg'});
+            if(!poster.length)throw new Error('Fant ingen programposter i bildet');
+            settPoster(poster);
+            melding('✅ '+poster.length+' linjer tolket fra utklippsbilde. Sjekk og lagre.');
+            return;
+          }
+        }
+      }catch(e){/* faller tilbake til tekst */}
+    }
+    const txt=await navigator.clipboard.readText();
+    if(!txt||!txt.trim())throw new Error('Utklippstavlen er tom (eller nettleseren blokkerte tilgang – bruk tekstfeltet)');
+    const poster=await kallInterpret({mode:'text',text:txt});
+    if(!poster.length)throw new Error('Fant ingen programposter i teksten');
+    settPoster(poster);
+    melding('✅ '+poster.length+' linjer tolket fra utklippstavlen. Sjekk og lagre.');
+  }catch(e){melding('⚠️ '+e.message,true);}
+}
+
+// ---------- Program: lagring ----------
+function lagreProgram(){
+  const dato=document.getElementById('pDato').value;
+  if(!dato){alert('Velg dato først.');return;}
+  const poster=arbeidsposter.filter(p=>p.t&&p.tekst.trim()).map(p=>{
+    const o={t:p.t,tekst:p.tekst.trim()};
+    if(p.slutt)o.slutt=p.slutt;
+    if(p.sted&&D.steder.some(s=>s.navn===p.sted))o.sted=p.sted;
+    return o;
+  }).sort((a,b)=>a.t<b.t?-1:1);
+  if(!poster.length){if(confirm('Ingen gyldige linjer. Slette programmet for '+dato+'?')){delete D.program[dato];tegnDager();endret();}return;}
+  D.program[dato]=poster;
+  tegnDager();endret();
+  melding('✅ Program for '+dato+' lagret ('+poster.length+' linjer)');
+}
+function tegnDager(){
+  const dager=Object.keys(D.program).sort();
+  document.getElementById('dagListe').innerHTML=dager.map(d=>'<div class="rad"><span class="n">'+d+'</span><span class="k">'+D.program[d].length+' linjer</span><button onclick="redigerDag(\''+d+'\')">✏️</button><button onclick="slettDag(\''+d+'\')">✕</button></div>').join('')||'<div class="sub" style="padding:6px;">Ingen dager lagt inn ennå.</div>';
+}
+function redigerDag(d){document.getElementById('pDato').value=d;lastDagTilRedigering(d);window.scrollTo(0,0);}
+function slettDag(d){if(confirm('Slette programmet for '+d+'?')){delete D.program[d];tegnDager();endret();}}
+
+// ---------- Info ----------
+function leggTilInfo(){
+  const t=document.getElementById('iTittel').value.trim(),x=document.getElementById('iTekst').value.trim();
+  if(!t&&!x){alert('Skriv noe først 🙂');return;}
+  D.info.push({tittel:t||'Beskjed',tekst:x,ts:new Date().toISOString()});
+  document.getElementById('iTittel').value='';document.getElementById('iTekst').value='';
+  tegnInfo();endret();
+}
+function slettInfo(i){if(confirm('Slette beskjeden?')){D.info.splice(i,1);tegnInfo();endret();}}
+function tegnInfo(){
+  const arr=(D.info||[]).map((x,i)=>({x,i})).sort((a,b)=>(b.x.ts||'')<(a.x.ts||'')?-1:1);
+  document.getElementById('infoListe').innerHTML=arr.map(o=>'<div class="rad"><span class="n">'+esc(o.x.tittel)+'</span><button onclick="slettInfo('+o.i+')">✕</button></div>').join('')||'<div class="sub" style="padding:6px;">Ingen beskjeder.</div>';
+}
+
+// ---------- Statistikk ----------
+async function hentStats(){
+  try{
+    const r=await fetch(API+'/admin/stats',{headers:{'X-Admin-Key':ADMIN_KEY}});
+    if(!r.ok)throw new Error('feil '+r.status);
+    const s=await r.json();
+    const sist=s.sisteBesok?new Date(s.sisteBesok).toLocaleString('nb-NO',{dateStyle:'short',timeStyle:'short'}):'–';
+    document.getElementById('statTall').innerHTML=
+      '<div class="box"><b>'+(s.unike||0)+'</b><span>enheter</span></div>'
+      +'<div class="box"><b>'+(s.totalt||0)+'</b><span>åpninger totalt</span></div>'
+      +'<div class="box"><b style="font-size:14px;">'+sist+'</b><span>siste besøk</span></div>';
+    tegnBar('barTime',s.byHour||[],i=>i%3===0?i+'':'');
+    const dager=['Ma','Ti','On','To','Fr','Lø','Sø'];
+    tegnBar('barDag',s.byDay||[],i=>dager[i]);
+  }catch(e){document.getElementById('statTall').innerHTML='<div class="sub">⚠️ Klarte ikke hente statistikk: '+e.message+'</div>';}
+}
+function tegnBar(id,arr,label){
+  const maks=Math.max(1,...arr);
+  document.getElementById(id).innerHTML=arr.map((v,i)=>'<div class="b" title="'+v+'" style="height:'+Math.round(v/maks*100)+'%"><span>'+label(i)+'</span></div>').join('');
+}
+async function nullstillStats(){
+  if(!confirm('Nullstille all besøksstatistikk?'))return;
+  try{
+    const r=await fetch(API+'/admin/clearstats',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY}});
+    if(!r.ok)throw new Error('feil '+r.status);
+    melding('✅ Statistikk nullstilt');hentStats();
+  }catch(e){melding('⚠️ '+e.message,true);}
+}
+</script>
+</body>
+</html>
