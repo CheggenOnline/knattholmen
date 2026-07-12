@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Knattholmen</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ffa1-apple.png">
+<link rel="icon" type="image/png" sizes="192x192" href="ffa1-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Knattholmen">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--grønn:#14604b;--krem:#f6f3ea;--gul:#e8a13c;}
+  html,body{height:100%;margin:0;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:#fff;overscroll-behavior:none;}
+  body{position:fixed;inset:0;overflow:hidden;width:100%;}
+  #map{position:fixed;inset:0;z-index:1;}
+  .fane{position:fixed;inset:0;z-index:5;background:var(--krem);overflow:auto;overscroll-behavior:none;display:none;padding:calc(14px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom));box-sizing:border-box;}
+  h1{font-size:21px;margin:4px 0 12px;color:#1f2d27;}
+  .card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.07);}
+  .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shadow:0 -2px 10px rgba(0,0,0,.12);padding-bottom:env(safe-area-inset-bottom,0px);z-index:100;}
+  .tabs::after{content:'';position:absolute;top:100%;left:0;right:0;height:60px;background:#fff;}
+  .tabs button{flex:1;border:none;background:none;padding:8px 0 5px;font-size:12px;font-weight:700;color:#8a938d;cursor:pointer;}
+  .tabs button.on{color:var(--grønn);}
+  .tabs .ikon{display:block;font-size:22px;margin-bottom:2px;}
+  #sheet{position:fixed;left:0;right:0;bottom:var(--tabsH,calc(58px + env(safe-area-inset-bottom)));z-index:30;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25);max-height:55vh;display:flex;flex-direction:column;transition:transform .25s;}
+  #sheet.lukket #sokWrap,#sheet.lukket #dListe{display:none!important;}
+  #sheetHode{padding:12px 16px;font-weight:800;font-size:17px;flex:none;cursor:pointer;}
+  #sheetHode .strek{width:44px;height:5px;border-radius:3px;background:#ddd;margin:0 auto 8px;}
+  #sokWrap{padding:0 12px 8px;flex:none;}
+  #sok{width:100%;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:12px;box-sizing:border-box;}
+  #dListe{overflow:auto;flex:1 1 auto;padding:0 8px 10px;}
+  .dRad{display:flex;align-items:center;gap:8px;padding:11px 8px;border-bottom:1px solid #f0ede4;font-size:15px;cursor:pointer;}
+  .dRad .n{flex:1;font-weight:700;}
+  .dRad .a{color:#888;font-size:12px;white-space:nowrap;}
+  .progInfo{position:sticky;top:0;z-index:6;margin:0 0 10px;cursor:pointer;}
+  #veiBanner{display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));left:10px;right:10px;z-index:35;background:var(--grønn);color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:14px;font-weight:700;align-items:center;gap:10px;}
+  #veiBanner button{border:none;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer;background:#fff;color:var(--grønn);}
+  .chip{display:inline-block;border:none;border-radius:20px;padding:8px 14px;font-size:14px;font-weight:700;background:#e9e5da;color:#333;margin:0 6px 8px 0;cursor:pointer;}
+  .chip.on{background:var(--grønn);color:#fff;}
+  .pRad{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid #f0ede4;font-size:15px;align-items:baseline;}
+  .pRad:last-child{border-bottom:none;}
+  .pRad .tid{font-weight:800;white-space:nowrap;min-width:52px;}
+  .pRad .txt{flex:1;}
+  .pRad.ferdig{opacity:.4;}
+  .pRad .stedKnapp{border:none;background:#e9f2ee;color:var(--grønn);border-radius:10px;padding:5px 10px;font-weight:700;cursor:pointer;font-size:13px;white-space:nowrap;}
+  .sub{font-size:13px;color:#7a857f;}
+  #ptrSnurr{position:fixed;left:50%;margin-left:-13px;top:calc(6px + env(safe-area-inset-top,0px));width:26px;height:26px;border-radius:50%;border:3px solid rgba(0,0,0,.15);border-top-color:var(--grønn);opacity:0;z-index:120;pointer-events:none;background:#fff;}
+  #ptrSnurr.spinn{animation:ptrspinn .7s linear infinite;}
+  @keyframes ptrspinn{to{transform:rotate(360deg)}}
+  #sentrer{position:fixed;top:calc(70px + env(safe-area-inset-top));right:10px;z-index:20;width:42px;height:42px;border:none;border-radius:50%;background:#1a73e8;color:#fff;font-size:18px;line-height:42px;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;}
+  #adminLenke{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;border:none;background:none;font-size:20px;opacity:.35;cursor:pointer;}
+  @media (display-mode: standalone){
+    body{position:relative;height:100vh;overflow:hidden;}
+    #map,.fane,#sheet,.tabs,#veiBanner,#sentrer,#modal,#ptrSnurr{position:absolute;}
+  }
+  .leaflet-tile-pane{filter:grayscale(.5) saturate(.6) contrast(.9) brightness(1.05);}
+  .emoji-marker{font-size:22px;text-shadow:0 1px 3px rgba(0,0,0,.4);text-align:center;line-height:26px;}
+  .sted-markor{text-align:center;}
+  .sted-markor .mk-emoji{font-size:24px;line-height:26px;text-shadow:0 1px 3px rgba(0,0,0,.45);}
+  .sted-markor .mk-navn{font-size:11px;font-weight:800;color:#173;margin-top:-1px;white-space:nowrap;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;}
+  .stedTag{background:#e9f2ee;color:var(--grønn);border-radius:10px;padding:4px 9px;font-weight:700;font-size:13px;white-space:nowrap;}
+  .pRad.klikkbar{cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="sentrer" onclick="sentrer()" title="Vis min posisjon"><span style="display:inline-block;transform:rotate(-45deg);">➤</span></button>
+<div id="ptrSnurr"></div>
+<div id="veiBanner"><span id="veiTekst" style="flex:1;"></span><button onclick="fjernVei()">Fjern</button></div>
+<div id="sheet" class="lukket">
+  <div id="sheetHode" onclick="toggleSheet()"><div class="strek"></div>📍 Destinasjoner</div>
+  <div id="sokWrap"><input id="sok" placeholder="Søk sted…" oninput="tegnListe()"></div>
+  <div id="dListe"></div>
+</div>
+<div class="fane" id="fane-program"></div>
+<div class="fane" id="fane-info"></div>
+<div class="tabs">
+  <button id="tab-kart" class="on" onclick="vis('kart')"><span class="ikon">🗺️</span>Kart</button>
+  <button id="tab-program" onclick="vis('program')"><span class="ikon">📅</span>Program</button>
+  <button id="tab-info" onclick="vis('info')"><span class="ikon">ℹ️</span>Info</button>
+</div>
+<script>
+const VERSJON='kh-2026-07-11.2';
+const API='https://kh-api.cheggen.workers.dev';
+function khUid(){try{let u=localStorage.getItem('kh_uid');if(!u){u=(Date.now().toString(36)+Math.random().toString(36).slice(2,8));localStorage.setItem('kh_uid',u);}return u;}catch(e){return 'anon';}}
+function loggBesok(){try{fetch(API+'/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:khUid()})});}catch(e){}}
+const KART=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap, © CARTO'});
+const FOTO=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'© Esri'});
+const map=L.map('map',{center:[59.1243,10.3235],zoom:16,maxZoom:20,layers:[KART],zoomControl:false});
+L.control.layers({'Kart (uten navn)':KART,'Flyfoto':FOTO},null,{position:'topright'}).addTo(map);
+
+let DATA={steder:[],program:{},info:[]};
+let markører={},veiLinje=null,veiMål=null,valgtDag=null;
+function esc(s){return String(s).replace(/</g,'&lt;');}
+const iDag=()=>new Date().toLocaleDateString('sv-SE');
+const nåTid=()=>new Date().toTimeString().slice(0,5);
+
+let startSatt=false;
+function startUtsnitt(){
+  if(startSatt)return;startSatt=true;
+  map.invalidateSize();
+  map.setView([59.1248,10.3233],17,{animate:false});
+}
+let startFaneSatt=false;
+async function hentData(){
+  try{
+    const d=await fetch(API+'/data?v='+Date.now(),{cache:'no-store'}).then(r=>r.json());
+    DATA=d;byggMarkører();tegnListe();tegnProgram();tegnInfo();startUtsnitt();
+    if(!startFaneSatt){
+      startFaneSatt=true;
+      let husk=null;try{husk=sessionStorage.getItem('ffa1_fane');}catch(e){}
+      if(!husk&&DATA.program&&Object.keys(DATA.program).length)vis('program');
+    }
+  }catch(e){}
+}
+function sentrer(){if(minPos)map.setView([minPos.lat,minPos.lng],17);}
+function ikonFor(s){
+  if(s.ikon)return s.ikon;
+  const n=s.navn.toLowerCase();
+  if(n.includes('scene'))return '🎤';
+  if(n.includes('matsal')||n.includes('spis'))return '🍽️';
+  if(n.includes('volley')||n.includes('bane'))return '🏐';
+  if(n.includes('peis'))return '🔥';
+  if(n.includes('fest'))return '🎉';
+  if(n.includes('kro'))return '🍻';
+  if(n.includes('pynt')||n.includes('utsikt'))return '🌅';
+  if(n.includes('brygg')||n.includes('båt'))return '⛵';
+  if(n.includes('bad')||n.includes('strand'))return '🏖️';
+  return '📍';
+}
+function popupHtml(i){
+  const s=DATA.steder[i];
+  const d=avstandTil(s);
+  let h='<b>'+ikonFor(s)+' '+esc(s.navn)+'</b>';
+  if(s.besk)h+='<br><span style="font-size:13px;">'+esc(s.besk).replace(/\n/g,'<br>')+'</span>';
+  h+=d!=null?'<br><span style="color:#14604b;font-weight:800;">🚶 '+(d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km')+' · ca. '+Math.max(1,Math.round(d/66))+' min å gå</span>':'<br><i>Venter på GPS for gangtid…</i>';
+  h+='<br><button style="border:none;background:#14604b;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;margin-top:6px;cursor:pointer;" onclick="visVei('+i+')">🧭 Vis raskeste vei</button>';
+  return h;
+}
+function byggMarkører(){
+  Object.values(markører).forEach(m=>map.removeLayer(m));markører={};
+  DATA.steder.forEach((s,i)=>{
+    if(s.lat==null||s.lng==null)return;
+    const html='<div class="mk-emoji">'+ikonFor(s)+'</div><div class="mk-navn">'+esc(s.navn)+'</div>';
+    const mk=L.marker([s.lat,s.lng],{icon:L.divIcon({html:html,className:'sted-markor',iconSize:[110,46],iconAnchor:[55,13]})}).addTo(map);
+    mk.bindPopup('');
+    mk.on('popupopen',()=>mk.setPopupContent(popupHtml(i)));
+    markører[i]=mk;
+  });
+}
+function avstandTil(s){
+  if(!minPos)return null;
+  return map.distance([minPos.lat,minPos.lng],[s.lat,s.lng]);
+}
+function tegnListe(){
+  const q=(document.getElementById('sok').value||'').toLowerCase();
+  const el=document.getElementById('dListe');
+  el.innerHTML=DATA.steder.map((s,i)=>({s,i,d:avstandTil(s)})).filter(x=>x.s.lat!=null)
+    .filter(x=>!q||x.s.navn.toLowerCase().includes(q))
+    .map(x=>'<div class="dRad" onclick="velg('+x.i+')"><span style="font-size:19px;">'+ikonFor(x.s)+'</span><span class="n">'+esc(x.s.navn)+'</span><span class="a">'+(x.d!=null?(x.d<1000?Math.round(x.d)+' m · ~'+Math.max(1,Math.round(x.d/66))+' min':(x.d/1000).toFixed(1)+' km'):'')+'</span></div>').join('')
+    ||'<div class="sub" style="padding:10px;">Ingen treff.</div>';
+}
+function toggleSheet(){document.getElementById('sheet').classList.toggle('lukket');tegnListe();}
+function velg(i){
+  const s=DATA.steder[i];
+  if(!s||s.lat==null||s.lng==null)return;
+  document.getElementById('sheet').classList.add('lukket');
+  vis('kart');
+  map.setView([s.lat,s.lng],18);
+  if(markører[i])markører[i].openPopup();
+}
+function visVei(i){
+  const s=DATA.steder[i];veiMål=i;
+  map.closePopup();
+  if(!minPos){document.getElementById('veiTekst').textContent='Venter på GPS-posisjonen din…';document.getElementById('veiBanner').style.display='flex';return;}
+  tegnVei();
+}
+function tegnVei(){
+  if(veiMål===null||!minPos)return;
+  const s=DATA.steder[veiMål];
+  if(veiLinje)map.removeLayer(veiLinje);
+  veiLinje=L.polyline([[minPos.lat,minPos.lng],[s.lat,s.lng]],{color:'#14604b',weight:4,dashArray:'8 8'}).addTo(map);
+  const d=map.distance([minPos.lat,minPos.lng],[s.lat,s.lng]);
+  document.getElementById('veiTekst').textContent='🧭 '+s.navn+': '+(d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km')+' · ~'+Math.max(1,Math.round(d/66))+' min gange';
+  document.getElementById('veiBanner').style.display='flex';
+  map.fitBounds(veiLinje.getBounds(),{padding:[50,80]});
+}
+function fjernVei(){veiMål=null;if(veiLinje){map.removeLayer(veiLinje);veiLinje=null;}document.getElementById('veiBanner').style.display='none';}
+
+let minPos=null,meMark=null,meSirkel=null;
+if(navigator.geolocation){
+  navigator.geolocation.watchPosition(p=>{
+    minPos={lat:p.coords.latitude,lng:p.coords.longitude};
+    if(!meMark){
+      meMark=L.circleMarker(minPos,{radius:8,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
+      meSirkel=L.circle(minPos,{radius:p.coords.accuracy,color:'#1a73e8',weight:1,fillOpacity:.08}).addTo(map);
+    }else{meMark.setLatLng(minPos);meSirkel.setLatLng(minPos);meSirkel.setRadius(p.coords.accuracy);}
+    if(veiMål!==null)tegnVei();
+  },null,{enableHighAccuracy:true,maximumAge:3000});
+}
+
+function vis(f){
+  try{sessionStorage.setItem('ffa1_fane',f);}catch(e){}
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));
+  document.getElementById('tab-'+f).classList.add('on');
+  document.getElementById('fane-program').style.display=f==='program'?'block':'none';
+  document.getElementById('fane-info').style.display=f==='info'?'block':'none';
+  document.getElementById('sheet').style.display=f==='kart'?'flex':'none';
+  document.getElementById('sentrer').style.display=f==='kart'?'block':'none';
+  if(f==='program'){tegnProgram();setTimeout(skrollTilAktiv,120);}
+  if(f==='info')tegnInfo();
+}
+function ukedag(d){return ['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'][new Date(d+'T12:00').getDay()];}
+function tegnProgram(){
+  const dager=Object.keys(DATA.program).sort();
+  const idag=iDag();
+  if(!valgtDag||!DATA.program[valgtDag])valgtDag=DATA.program[idag]?idag:(dager.find(d=>d>=idag)||dager[dager.length-1]);
+  const infoListe=(DATA.info||[]).slice().sort((a,b)=>(b.ts||'')<(a.ts||'')?-1:1);
+  let h='';
+  if(infoListe.length){
+    const ny=infoListe[0];
+    h+='<div class="card progInfo" id="infoTile" style="padding:12px 14px;" onclick="vis(\'info\')">'
+      +'<div id="infoBannerTekst" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.45;"><b>ℹ️ '+esc(ny.tittel)+':</b> '+esc(ny.tekst)+'</div>'
+      +'<button id="infoBannerMer" style="display:none;border:none;background:none;color:var(--grønn);font-weight:800;font-size:13px;padding:6px 0 0;cursor:pointer;">Vis mer ›</button></div>';
+  }
+  h+='<h1 style="margin-top:4px;">📅 Program</h1>';
+  h+='<div>';
+  h+=dager.map(d=>'<button class="chip'+(d===valgtDag?' on':'')+'" onclick="valgtDag=\''+d+'\';tegnProgram()">'+(d===idag?'I dag':ukedag(d)+' '+ +d.slice(8))+'</button>').join('');
+  h+='</div><div class="card">';
+  if(valgtDag){
+    h+='<div class="sub" style="font-weight:700;margin-bottom:4px;">'+ukedag(valgtDag)+' '+ +valgtDag.slice(8)+'. juli</div>';
+    const nå=nåTid();
+    let aktivSatt=false;
+    h+=(DATA.program[valgtDag]||[]).map(p=>{
+      const ferdig=valgtDag<idag||(valgtDag===idag&&(p.slutt||p.t)<nå&&p.t<nå&&((p.slutt&&p.slutt<nå)||(!p.slutt&&p.t<nå&&minuttDiff(p.t,nå)>60)));
+      const erAktiv=!ferdig&&!aktivSatt&&valgtDag===idag&&(aktivSatt=true);
+      const stedIdx=p.sted?DATA.steder.findIndex(s=>s.navn===p.sted):-1;
+      return '<div'+(erAktiv?' id="aktivPost"':'')+' class="pRad'+(ferdig?' ferdig':'')+(stedIdx>=0?' klikkbar" onclick="velg('+stedIdx+')':'')+'"><span class="tid">'+p.t+(p.slutt?'–'+p.slutt:'')+'</span><span class="txt">'+esc(p.tekst)+'</span>'+(stedIdx>=0?'<span class="stedTag">'+ikonFor(DATA.steder[stedIdx])+' '+esc(p.sted)+' ›</span>':'')+'</div>';
+    }).join('')||'<div class="sub">Ingen program denne dagen.</div>';
+  }else h+='<div class="sub">Programmet kommer!</div>';
+  h+='</div>';
+  document.getElementById('fane-program').innerHTML=h;
+  const bt=document.getElementById('infoBannerTekst');
+  if(bt&&bt.scrollHeight>bt.clientHeight+2)document.getElementById('infoBannerMer').style.display='block';
+}
+function skrollTilAktiv(){
+  const f=document.getElementById('fane-program'),el=document.getElementById('aktivPost');
+  if(!f||!el)return;
+  const tile=document.getElementById('infoTile');
+  const tileH=tile?tile.offsetHeight+16:0;
+  f.scrollTo({top:Math.max(0,el.offsetTop-tileH-16),behavior:'smooth'});
+}
+function minuttDiff(a,b){const m=t=>+t.slice(0,2)*60+ +t.slice(3,5);return m(b)-m(a);}
+function tegnInfo(){
+  let h='<h1>ℹ️ Info</h1>';
+  h+=(DATA.info||[]).slice().sort((a,b)=>(b.ts||'')<(a.ts||'')?-1:1).map(x=>'<div class="card"><div style="font-weight:800;margin-bottom:4px;">'+esc(x.tittel)+'</div><div style="font-size:15px;white-space:pre-wrap;">'+esc(x.tekst)+'</div></div>').join('')
+    ||'<div class="card sub">Ingen beskjeder ennå.</div>';
+  h+='<div class="sub" style="text-align:center;margin-top:10px;">Knattholmen · Versjon '+VERSJON+'</div>';
+  h='<button id="adminLenke" onclick="location.href=\'admin.html\'">🔧</button>'+h;
+  document.getElementById('fane-info').innerHTML=h;
+}
+
+let ptrStartY=null,ptrDelta=0,ptrLåst=false;
+function ptrMål(){
+  const pr=document.getElementById('fane-program'),inf=document.getElementById('fane-info');
+  if(pr.style.display==='block')return pr;
+  if(inf.style.display==='block')return inf;
+  return null;
+}
+function ptrS(){return document.getElementById('ptrSnurr');}
+document.addEventListener('touchstart',e=>{
+  if(ptrLåst)return;
+  ptrDelta=0;
+  const m=ptrMål();
+  ptrStartY=(!m||m.scrollTop<=0)?e.touches[0].clientY:null;
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(ptrStartY===null||ptrLåst)return;
+  const d=e.touches[0].clientY-ptrStartY;
+  if(d<=0){if(ptrDelta){ptrDelta=0;ptrTegn();}return;}
+  ptrDelta=Math.min(130,d*0.45);
+  ptrTegn();
+},{passive:true});
+document.addEventListener('touchend',()=>{
+  if(ptrStartY===null||ptrLåst)return;
+  ptrStartY=null;
+  const m=ptrMål(),s2=ptrS();
+  if(ptrDelta>=60){
+    ptrLåst=true;
+    if(m){m.style.transition='transform .2s ease-out';m.style.transform='translateY(58px)';}
+    s2.style.transition='top .2s ease-out';
+    s2.style.top='calc(20px + env(safe-area-inset-top,0px))';
+    s2.style.opacity='1';
+    s2.classList.add('spinn');
+    setTimeout(()=>location.replace('./?v='+Date.now()),650);
+  }else{
+    if(m){m.style.transition='transform .25s ease-out';m.style.transform='';}
+    s2.style.opacity='0';
+    ptrDelta=0;
+  }
+},{passive:true});
+function ptrTegn(){
+  const m=ptrMål(),s2=ptrS();
+  if(m){m.style.transition='none';m.style.transform=ptrDelta?('translateY('+ptrDelta+'px)'):'';}
+  s2.style.transition='none';
+  s2.style.opacity=String(Math.min(1,ptrDelta/60));
+  s2.style.top='calc('+(ptrDelta*0.45)+'px + env(safe-area-inset-top,0px))';
+  s2.style.transform='rotate('+(ptrDelta*3.2)+'deg)';
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  if(performance.now()>6*3600*1000){location.replace('./?v='+Date.now());return;}
+  hentData();
+});
+setInterval(hentData,300000);
+setInterval(async()=>{try{
+  const t=await fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text());
+  const m=t.match(/VERSJON='([^']+)'/);
+  if(m&&m[1]!==VERSJON)location.replace('./?v='+Date.now());
+}catch(e){}},600000);
+setInterval(()=>{if(document.getElementById('fane-program').style.display==='block')tegnProgram();},60000);
+(function(){var t=document.querySelector('.tabs');if(t)t.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});})();
+function settTabsH(){const t=document.querySelector('.tabs');if(t)document.documentElement.style.setProperty('--tabsH',(t.offsetHeight-1)+'px');}
+window.addEventListener('resize',settTabsH);settTabsH();setTimeout(settTabsH,300);
+try{const husk=sessionStorage.getItem('ffa1_fane');if(husk&&husk!=='kart')vis(husk);}catch(e){}
+hentData();
+loggBesok();
+</script>
+</body>
+</html>
