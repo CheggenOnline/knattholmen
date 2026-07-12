@@ -216,6 +216,7 @@ function tegnStedLister(){
   }).join('')||'<div class="sub" style="padding:6px;">Alle steder er plassert 🎉</div>';
   document.getElementById('plassertListe').innerHTML=pl.map(i=>{const s=D.steder[i];
     return '<div class="rad"><span class="emoji" onclick="endreIkon('+i+')">'+ikonFor(s)+'</span><span class="n" onclick="endreNavn('+i+')">'+esc(s.navn)+'</span>'
+      +(s.est?'<span title="Estimert fra infotavla – sjekk på stedet">⚠️</span>':'')
       +'<span class="k" onclick="map.setView(['+s.lat+','+s.lng+'],18)">'+s.lat.toFixed(5)+', '+s.lng.toFixed(5)+'</span>'
       +'<button onclick="startFlytt('+i+')">✥</button><button onclick="fjernFraKart('+i+')">📤</button><button onclick="slettSted('+i+')">✕</button></div>';
   }).join('')||'<div class="sub" style="padding:6px;">Ingen steder på kartet ennå.</div>';
@@ -234,9 +235,10 @@ map.on('click',e=>{
   if(flytterIdx===null)return;
   D.steder[flytterIdx].lat=+e.latlng.lat.toFixed(6);
   D.steder[flytterIdx].lng=+e.latlng.lng.toFixed(6);
+  delete D.steder[flytterIdx].est;
   avsluttFlytt();tegnSteder();endret();
 });
-function plasserGPS(i){if(!minPos){alert('Venter på GPS-posisjon…');return;}D.steder[i].lat=+minPos.lat.toFixed(6);D.steder[i].lng=+minPos.lng.toFixed(6);tegnSteder();endret();}
+function plasserGPS(i){if(!minPos){alert('Venter på GPS-posisjon…');return;}D.steder[i].lat=+minPos.lat.toFixed(6);D.steder[i].lng=+minPos.lng.toFixed(6);delete D.steder[i].est;tegnSteder();endret();}
 if(navigator.geolocation)navigator.geolocation.watchPosition(p=>{
   minPos={lat:p.coords.latitude,lng:p.coords.longitude};
   if(!meMark)meMark=L.circleMarker(minPos,{radius:7,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
@@ -403,10 +405,4 @@ async function nullstillStats(){
   if(!confirm('Nullstille all besøksstatistikk?'))return;
   try{
     const r=await fetch(API+'/admin/clearstats',{method:'POST',headers:{'X-Admin-Key':ADMIN_KEY}});
-    if(!r.ok)throw new Error('feil '+r.status);
-    melding('✅ Statistikk nullstilt');hentStats();
-  }catch(e){melding('⚠️ '+e.message,true);}
-}
-</script>
-</body>
-</html>
+    if(!r.ok)throw new Erro
